@@ -7,6 +7,7 @@ Spring Boot service that reads Firestore directly (via `FirebaseConfig`) and exp
 | `GET /api/analytics/focus` | Focus Mode session totals |
 | `GET /api/analytics/bq12?from=yyyy-MM-dd&to=yyyy-MM-dd&minUsers=5` | BQ12 (below) |
 | `GET /api/analytics/bq19` | BQ19 (below) |
+| `GET /api/analytics/bq20` | BQ20 (below) |
 | `/dashboard` | Static dashboard |
 
 ## Dashboard
@@ -60,6 +61,14 @@ To replace a "pending" placeholder, remove its entry from the pending list at th
 **Population:** users with at least one document in `users/{uid}/friends`. **Visits:** `profileViews` with `viewedAt` in the last 7 days (rolling, computed on each request). **Groups:** 3 or more visits vs fewer than 3. Each group reports users, average and median `streak` (from `progress/current`, 0 when missing). Groups under 5 users are still returned, flagged `lowSample`. The comparison is observational: it does not show that visits cause longer streaks.
 
 Synthetic data: `scripts/seed_bq19.py` (dry run unless `--apply`) creates `test_user_bq19_*` users. Their visits age out of the window after a week; run it again to refresh them.
+
+## BQ20 — friend profile load time by source
+
+**Question (Type 1):** How much faster are a friend's profile details (name, streak and pet) shown when they come from the memory cache or local storage than when they come from the network?
+
+**Data:** `users/{uid}/profileLoadEvents` written by the Flutter app, each with `source` (`memory`, `disk` or `network`), `loadMs` and `timestamp`. Each opening of a friend's profile logs the first source shown (memory or disk) and, when online, the time until Firestore answered, so every load has a network time to compare with. **Result:** for each source, loads, median and average `loadMs`, and how many times faster its median is than the network one. Sources under 5 loads are still returned, flagged `lowSample`. Photos and pet images are loaded separately and are not included.
+
+Synthetic data: `scripts/seed_bq20.py` (dry run unless `--apply`) creates `test_user_bq20_*` users.
 
 ## Tests
 
