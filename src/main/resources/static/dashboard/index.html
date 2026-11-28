@@ -842,12 +842,86 @@
     });
 
     /* ---------- BQ19 (Sara) ---------- */
+    const BQ19_REFRESH_MS = 5000;
+
+    /* Scatter plot: one dot per (visits, streak) pair, bigger when more users share it. */
+    function bq19Scatter(points, minVisits) {
+      const svg = (tag, attrs = {}, text) => {
+        const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        if (text !== undefined) n.textContent = text;
+        return n;
+      };
+      const W = 640, H = 320, L = 48, R = 16, T = 28, B = 44;
+      const maxX = Math.max(minVisits + 1, ...points.map(p => p.visits));
+      const maxY = Math.max(1, ...points.map(p => p.streak));
+      const x = v => L + (v + 0.5) / (maxX + 1) * (W - L - R);
+      const y = v => H - B - v / maxY * (H - T - B - 10);
+      const ticks = max => {
+        const step = Math.max(1, Math.ceil(max / 8));
+        return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+      };
+      const label = (text, attrs) => svg('text', { fill: 'var(--muted)', 'font-size': 12, 'text-anchor': 'middle', ...attrs }, text);
+
+      const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'Streak by profile visits' });
+      ticks(maxY).forEach(v => chart.append(
+        svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--line)' }),
+        label(v, { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' })));
+      ticks(maxX).forEach(v => chart.append(label(v, { x: x(v), y: H - B + 18 })));
+
+      // Boundary between the two groups
+      const split = x(minVisits - 0.5);
+      chart.append(
+        svg('line', { x1: split, x2: split, y1: 8, y2: H - B, stroke: 'var(--muted)', 'stroke-dasharray': '4 4' }),
+        label(`Fewer than ${minVisits}`, { x: split - 8, y: 16, 'text-anchor': 'end' }),
+        label(`${minVisits}+ visits/week`, { x: split + 8, y: 16, 'text-anchor': 'start' }),
+        label('Profile visits in the last 7 days', { x: (L + W - R) / 2, y: H - 6 }),
+        label('Current streak', { x: 12, y: (T + H - B) / 2, transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
+
+      points.forEach(p => {
+        const dot = svg('circle', { cx: x(p.visits), cy: y(p.streak), r: 5 * Math.sqrt(p.users),
+          fill: 'var(--accent)', 'fill-opacity': 0.8, stroke: 'var(--card)', 'stroke-width': 2 });
+        dot.append(svg('title', {}, `${p.visits} visits · streak ${p.streak} · ${p.users} user${p.users === 1 ? '' : 's'}`));
+        chart.append(dot);
+      });
+      return chart;
+    }
+
+    /* Reloads on a timer; the next request is scheduled only after the previous one ends. */
+    function pollBq19(body, render) {
+      let shown = null; // last data drawn, to redraw only when something changes
+      const status = el('p', { class: 'error' });
+      const out = el('div', {}, el('p', { class: 'pending', text: 'Loading…' }));
+      body.append(out, status);
+      const load = async () => {
+        // Nothing is requested while the tab is in the background, to save Firestore reads
+        if (!document.hidden) {
+          try {
+            const data = await fetchJson('/api/analytics/bq19');
+            const json = JSON.stringify(data);
+            if (json !== shown) {
+              const next = el('div');
+              render(data, next);
+              out.replaceChildren(next);
+              shown = json;
+            }
+            status.textContent = '';
+          } catch (e) {
+            // Keep the last good numbers on screen
+            if (shown === null) out.replaceChildren();
+            status.textContent = 'Could not load data (' + e.message + ').';
+          }
+        }
+        setTimeout(load, BQ19_REFRESH_MS);
+      };
+      load();
+    }
+
     addSection({
       id: 'bq19', bq: 'BQ19', owner: 'Sara',
       title: "Do users who visit friends' profiles at least 3 times a week maintain longer streaks than users who don't?",
       question: 'Average current streak of users with friends, grouped by profile visits in the last 7 days.',
-      endpoint: '/api/analytics/bq19',
-      render: (d, body) => {
+      setup: card => pollBq19(card, (d, body) => {
         const groups = [
           { label: `${d.minVisits}+ visits/week`, g: d.frequentVisitors, color: 'var(--bar-a)' },
           { label: `Fewer than ${d.minVisits}`, g: d.others, color: 'var(--bar-b)' }
@@ -868,8 +942,14 @@
               + (g.lowSample ? ' · Small sample' : '') }));
         }));
 
-        body.append(el('p', { class: 'note', text: `Population: users with at least one friend. Visits are counted over the last ${d.windowDays} days; streak is the current one (0 if none). "Small sample" marks a group with fewer than ${d.lowSampleThreshold} users. This is a comparison, not proof that visits cause longer streaks.` }));
-      }
+        body.append(el('h3', { text: 'Streak vs. profile visits' }));
+        body.append(d.points.length
+          ? el('div', {}, bq19Scatter(d.points, d.minVisits),
+            el('p', { class: 'legend', text: 'Each dot is a combination of visits and streak; a bigger dot means more users.' }))
+          : el('p', { class: 'pending', text: 'No users with friends yet' }));
+
+        body.append(el('p', { class: 'note', text: `Population: users with at least one friend. Visits are counted over the last ${d.windowDays} days; streak is the current one (0 if none). "Small sample" marks a group with fewer than ${d.lowSampleThreshold} users. This is a comparison, not proof that visits cause longer streaks. Refreshes every ${BQ19_REFRESH_MS / 1000} seconds.` }));
+      })
     });
 
     /* ---------- BQ20 (Pablo) ---------- */

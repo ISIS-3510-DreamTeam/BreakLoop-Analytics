@@ -67,6 +67,17 @@ class Bq19AggregatorTest {
     }
 
     @Test
+    void pointsCountUsersWithTheSameVisitsAndStreak() {
+        Bq19Result r = Bq19Aggregator.aggregate(List.of(
+                user(4, 9), user(0, 2), user(0, 2), user(0, 5)), NOW);
+
+        assertEquals(List.of(
+                new Bq19Result.Point(0, 2, 2),
+                new Bq19Result.Point(0, 5, 1),
+                new Bq19Result.Point(4, 9, 1)), r.points());
+    }
+
+    @Test
     void emptyPopulationGivesZeros() {
         Bq19Result r = Bq19Aggregator.aggregate(List.of(), NOW);
 
