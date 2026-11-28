@@ -1235,6 +1235,24 @@
       }
     });
 
+        /* ---------- BQ23 (Juan Felipe) ---------- */
+    addSection({ id: 'bq23', bq: 'BQ23', owner: 'Juan Felipe', title: 'Do achievements come with less screen time?',
+      question: 'Does daily screen time go down after users unlock their first achievement?',
+      endpoint: '/api/analytics/bq23',
+      render: (d, body) => {
+        if (!d.enoughUsers) {
+          body.append(el('p', { class: 'pending', text: `Not enough users yet: ${d.usersCompared} user(s) have enough days around their first unlock, and at least ${d.minUsers} are needed to show results.` }));
+          return;
+        }
+        body.append(el('h3', { text: `Average daily screen time, ${d.windowDays} days before vs. after the first unlock (minutes)` }), barChart([
+          { label: 'Before', parts: [{ value: d.avgBeforeMinutes, color: 'var(--bar-b)', title: 'Minutes per day' }] },
+          { label: 'After', parts: [{ value: d.avgAfterMinutes, color: 'var(--bar-a)', title: 'Minutes per day' }] },
+        ]));
+        const sign = v => (v > 0 ? '+' : '') + v;
+        body.append(el('p', { text: `Average change: ${sign(d.avgChangeMinutes)} min per day (${d.avgChangePercent == null ? '–' : sign(d.avgChangePercent) + '%'}). Median change: ${sign(d.medianChangeMinutes)} min. ${d.usersDecreased} of ${d.usersCompared} users reduced their screen time and ${d.usersIncreased} increased it.` }));
+        body.append(el('p', { class: 'note', text: `Based on ${d.usersCompared} of ${d.usersWithUnlocks} users with at least one unlock (the rest do not have at least 3 complete days on both sides). Only aggregates are shown, and nothing is shown with fewer than ${d.minUsers} users.` }));
+      } });
+
     /* ---------- Pending sections ---------- */
     [
       { id: 'bq6', bq: 'BQ6', owner: 'Pablo', question: 'How much screen time does the user avoid after accepting a personalized offline activity recommendation?' },
