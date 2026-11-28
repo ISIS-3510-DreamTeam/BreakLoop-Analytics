@@ -6,6 +6,7 @@ Spring Boot service that reads Firestore directly (via `FirebaseConfig`) and exp
 |---|---|
 | `GET /api/analytics/focus` | Focus Mode session totals |
 | `GET /api/analytics/bq12?from=yyyy-MM-dd&to=yyyy-MM-dd&minUsers=5` | BQ12 (below) |
+| `GET /api/analytics/bq19` | BQ19 (below) |
 | `/dashboard` | Static dashboard |
 
 ## Dashboard
@@ -52,10 +53,18 @@ To replace a "pending" placeholder, remove its entry from the pending list at th
 **Fields read** from `collectionGroup("suggestionInteractions")` (via `.select`): `openedAt`, `timeOfDay`, `placeLabel`, `shownSuggestions`, `outcome`, `acceptedActivityId`, `declineReason`.
 `latitude` and `longitude` are never read: place is answered by the label, so precise location adds privacy risk without adding information. The uid is taken from the document path only to count distinct users, and never appears in responses, logs or the dashboard.
 
+## BQ19 — profile visits and streaks
+
+**Question (Type 3):** Do users who visit friends' profiles at least 3 times a week maintain longer streaks than users who don't?
+
+**Population:** users with at least one document in `users/{uid}/friends`. **Visits:** `profileViews` with `viewedAt` in the last 7 days (rolling, computed on each request). **Groups:** 3 or more visits vs fewer than 3. Each group reports users, average and median `streak` (from `progress/current`, 0 when missing). Groups under 5 users are still returned, flagged `lowSample`. The comparison is observational: it does not show that visits cause longer streaks.
+
+Synthetic data: `scripts/seed_bq19.py` (dry run unless `--apply`) creates `test_user_bq19_*` users. Their visits age out of the window after a week; run it again to refresh them.
+
 ## Tests
 
 ```
-./mvnw test -Dtest='Bq12*Test'
+./mvnw test -Dtest='Bq*Test'
 ```
 These need no credentials. (`BreakloopAnalyticsApplicationTests` loads the full context and may need them.)
 

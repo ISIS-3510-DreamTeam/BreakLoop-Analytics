@@ -841,6 +841,37 @@
       }
     });
 
+    /* ---------- BQ19 (Sara) ---------- */
+    addSection({
+      id: 'bq19', bq: 'BQ19', owner: 'Sara',
+      title: "Do users who visit friends' profiles at least 3 times a week maintain longer streaks than users who don't?",
+      question: 'Average current streak of users with friends, grouped by profile visits in the last 7 days.',
+      endpoint: '/api/analytics/bq19',
+      render: (d, body) => {
+        const groups = [
+          { label: `${d.minVisits}+ visits/week`, g: d.frequentVisitors, color: 'var(--bar-a)' },
+          { label: `Fewer than ${d.minVisits}`, g: d.others, color: 'var(--bar-b)' }
+        ];
+        const max = Math.max(1, ...groups.map(x => x.g.averageStreak));
+
+        body.append(el('h3', { text: 'Average streak by group' }), ...groups.map(({ label, g, color }) => {
+          const average = g.averageStreak.toFixed(1);
+          const fill = el('span', { title: `Average streak: ${average}` });
+          fill.style.width = (g.averageStreak / max * 100) + '%'; fill.style.background = color;
+          return el('div', { style: 'margin-bottom: 10px;' },
+            el('div', { class: 'bars' }, el('div', { class: 'bar-row' },
+              el('div', { text: label }),
+              el('div', { class: 'bar-track' }, fill),
+              el('div', { text: g.users ? average : '–' }))),
+            el('div', { class: 'legend', text: `${g.users} user${g.users === 1 ? '' : 's'}`
+              + (g.users ? ` · median streak ${g.medianStreak.toFixed(1)}` : '')
+              + (g.lowSample ? ' · Small sample' : '') }));
+        }));
+
+        body.append(el('p', { class: 'note', text: `Population: users with at least one friend. Visits are counted over the last ${d.windowDays} days; streak is the current one (0 if none). "Small sample" marks a group with fewer than ${d.lowSampleThreshold} users. This is a comparison, not proof that visits cause longer streaks.` }));
+      }
+    });
+
     /* ---------- Pending sections ---------- */
     [
       { id: 'bq6', bq: 'BQ6', owner: 'Pablo', question: 'How much screen time does the user avoid after accepting a personalized offline activity recommendation?' },
