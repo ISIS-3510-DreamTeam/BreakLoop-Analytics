@@ -872,6 +872,38 @@
       }
     });
 
+    /* ---------- BQ20 (Pablo) ---------- */
+    addSection({
+      id: 'bq20', bq: 'BQ20', owner: 'Pablo',
+      title: "How much faster are a friend's profile details shown when they come from the memory cache or local storage than when they come from the network?",
+      question: "Median time until a friend's profile (name, streak and pet) is ready, by where it came from.",
+      endpoint: '/api/analytics/bq20',
+      render: (d, body) => {
+        const labels = { memory: 'Memory (LRU)', disk: 'Disk (SQLite)', network: 'Network (Firestore)' };
+        const colors = { memory: 'var(--bar-a)', disk: 'var(--bar-b)', network: 'var(--bar-c)' };
+        // Older events saved whole milliseconds, so a memory load can be 0
+        const ms = x => x === 0 ? 'under 1 ms' : (x < 1 ? x.toFixed(2) : x.toFixed(0)) + ' ms';
+        const max = Math.max(1, ...d.sources.map(s => s.medianMs));
+
+        body.append(el('h3', { text: 'Median load time by source' }), ...d.sources.map(s => {
+          const fill = el('span', { title: `Median: ${ms(s.medianMs)}` });
+          fill.style.width = (s.medianMs / max * 100) + '%'; fill.style.background = colors[s.source];
+          const faster = s.timesFasterThanNetwork;
+          return el('div', { style: 'margin-bottom: 10px;' },
+            el('div', { class: 'bars' }, el('div', { class: 'bar-row' },
+              el('div', { text: labels[s.source] }),
+              el('div', { class: 'bar-track' }, fill),
+              el('div', { text: s.loads ? ms(s.medianMs) : '–' }))),
+            el('div', { class: 'legend', text: `${s.loads} load${s.loads === 1 ? '' : 's'}`
+              + (s.loads ? ` · average ${ms(s.averageMs)}` : '')
+              + (faster ? ` · ${faster >= 10 ? Math.round(faster) : faster.toFixed(1)}× faster than network` : '')
+              + (s.lowSample ? ' · Small sample' : '') }));
+        }));
+
+        body.append(el('p', { class: 'note', text: `Each opening of a friend's profile logs the first source shown (memory or disk) and, when online, the time until Firestore answered, so every load has a network time to compare with. The median is used so one slow answer does not distort the result. Photos and pet images are loaded separately and are not included. "Small sample" marks a source with fewer than ${d.lowSampleThreshold} loads.` }));
+      }
+    });
+
     /* ---------- Pending sections ---------- */
     [
       { id: 'bq6', bq: 'BQ6', owner: 'Pablo', question: 'How much screen time does the user avoid after accepting a personalized offline activity recommendation?' },
