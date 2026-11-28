@@ -300,7 +300,8 @@
         height: 240px;
       }
     }
-        .bq21-row {
+
+    .bq21-row {
       display: grid;
       grid-template-columns: minmax(160px, 220px) 1fr auto;
       align-items: center;
@@ -764,107 +765,178 @@
 
     /* ---------- BQ17 (Valentina) ---------- */
 
+    /* ---------- BQ17 - Focus Session Recovery (Valentina) ---------- */
+
+    let focusRecoveryChart = null;
+    let focusRecoveryCountChart = null;
+
     addSection({
-      id: 'bq17',
+      id: 'bq17-recovery',
       bq: 'BQ17',
       owner: 'Valentina Jiménez',
-      title: 'Focus Sessions – Duration and Time Analysis',
-      question: 'What is the completion success rate of focus sessions across different duration categories, and during which time blocks of the day do users successfully complete the highest number of focus sessions?',
-      endpoint: '/api/analytics/focus/sprint3',
+      title: 'Focus Session Recovery',
+      question: "How effectively does BreakLoop recover users' active focus sessions after they leave and reopen the application?",
+      endpoint: '/api/analytics/focus/recovery',
 
       render: (d, body) => {
 
-        const durationStats = d.durationStats ?? [];
-        const timeBlockStats = d.timeBlockStats ?? [];
+        const eligible = Number(d.eligibleSessions ?? 0);
+        const recovered = Number(d.recoveredSessions ?? 0);
+        const recoveryRate = Number(d.recoveryRate ?? 0);
+        const totalRecoveries = Number(d.totalRecoveries ?? 0);
+        const averageRecoveries = Number(d.averageRecoveryCount ?? 0);
 
-        // Completion rate by duration category
+        const notRecovered = Math.max(0, eligible - recovered);
+
+        const kpi = (value, label) =>
+          el('div', { class: 'kpi' },
+            el('b', { text: value }),
+            el('span', { text: label })
+          );
+
+        // KPI Cards
         body.append(
-          el('h3', {
-            text: 'Completion Rate by Duration Category'
-          })
+          el('div', { class: 'kpis' },
+            kpi(eligible, 'Eligible focus sessions'),
+            kpi(recovered, 'Sessions with recovery'),
+            kpi(recoveryRate.toFixed(1) + '%', 'Recovery rate'),
+            kpi(totalRecoveries, 'Total recoveries'),
+            kpi(averageRecoveries.toFixed(1), 'Average recoveries per eligible session')
+          )
         );
 
-        if (durationStats.length) {
+        // Charts layout
+        const charts = el('div', { class: 'charts' });
 
-          const durationRows = durationStats.map(item => {
+        // Doughnut chart
+        const recoveryCard = el('div', { class: 'chart-card' });
 
-            const total = Number(item.totalSessions ?? 0);
-            const completed = Number(item.completedSessions ?? 0);
-            const notCompleted = Math.max(0, total - completed);
-            const rate = Number(item.completionRate ?? 0);
+        recoveryCard.append(
+          el('h3', { text: 'Focus Session Recovery Distribution' })
+        );
 
-            return {
-              label: `${item.durationCategory} (${rate.toFixed(1)}%)`,
-              parts: [
-                {
-                  value: completed,
-                  color: 'var(--bar-a)',
-                  title: 'Completed'
-                },
-                {
-                  value: notCompleted,
-                  color: 'var(--bar-c)',
-                  title: 'Not completed'
-                }
-              ]
-            };
-          });
+        const recoveryContainer = el('div', {
+          class: 'chart-container'
+        });
 
-          body.append(barChart(durationRows));
+        const recoveryCanvas = el('canvas');
+        recoveryContainer.append(recoveryCanvas);
+        recoveryCard.append(recoveryContainer);
 
-        } else {
-          body.append(
-            el('p', {
-              class: 'pending',
-              text: 'No duration data available.'
-            })
-          );
+        // Bar chart
+        const countCard = el('div', { class: 'chart-card' });
+
+        countCard.append(
+          el('h3', { text: 'Sessions by Recovery Status' })
+        );
+
+        const countContainer = el('div', {
+          class: 'chart-container'
+        });
+
+        const countCanvas = el('canvas');
+        countContainer.append(countCanvas);
+        countCard.append(countContainer);
+
+        charts.append(recoveryCard, countCard);
+        body.append(charts);
+
+        // Destroy previous charts before refreshing
+        if (focusRecoveryChart) {
+          focusRecoveryChart.destroy();
+          focusRecoveryChart = null;
         }
 
-        // Completed sessions by time block
-        body.append(
-          el('h3', {
-            text: 'Completed Sessions by Time of Day'
-          })
-        );
+        if (focusRecoveryCountChart) {
+          focusRecoveryCountChart.destroy();
+          focusRecoveryCountChart = null;
+        }
 
-        if (timeBlockStats.length) {
+        const labels = [
+          'Recovered',
+          'No recorded recovery'
+        ];
 
-          const timeRows = timeBlockStats.map(item => ({
-            label: item.timeBlock,
-            parts: [{
-              value: Number(item.completedSessions ?? 0),
-              color: 'var(--bar-b)',
-              title: 'Completed sessions'
+        const values = [
+          recovered,
+          notRecovered
+        ];
+
+        // Doughnut chart
+        focusRecoveryChart = new Chart(recoveryCanvas, {
+          type: 'doughnut',
+
+          data: {
+            labels: labels,
+            datasets: [{
+              data: values,
+              backgroundColor: [
+                '#70B5A8',
+                '#DDBE83'
+              ],
+              borderWidth: 2,
+              borderColor: '#ffffff'
             }]
-          }));
+          },
 
-          body.append(barChart(timeRows));
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
 
-          const highest = timeBlockStats.reduce(
-            (max, item) =>
-              Number(item.completedSessions ?? 0) >
-                Number(max.completedSessions ?? 0)
-                ? item
-                : max,
-            timeBlockStats[0]
-          );
+            plugins: {
+              legend: {
+                position: 'top'
+              }
+            }
+          }
+        });
 
-          body.append(
-            el('p', {
-              class: 'note',
-              text: `Highest completion period: ${highest.timeBlock} (${highest.completedSessions} completed sessions).`
-            })
-          );
+        // Vertical bar chart
+        focusRecoveryCountChart = new Chart(countCanvas, {
+          type: 'bar',
 
-        } else {
-          body.append(
-            el('p', {
-              class: 'pending',
-              text: 'No time block data available.'
-            })
-          );
-        }
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Focus sessions',
+              data: values,
+              backgroundColor: [
+                '#70B5A8',
+                '#DDBE83'
+              ],
+              borderRadius: 4
+            }]
+          },
+
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+              legend: {
+                display: true,
+                position: 'top'
+              }
+            },
+
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  precision: 0
+                }
+              }
+            }
+          }
+        });
+
+        // Interpretation note
+        body.append(
+          el('p', {
+            class: 'note',
+            text: 'Recovery rate = sessions with at least one recorded recovery divided by eligible sessions. Eligible sessions are those containing a numeric recoveryCount field. Sessions without a recorded recovery are not necessarily failed recovery attempts.'
+          })
+        );
       }
     });
 
@@ -906,8 +978,10 @@
         label('Current streak', { x: 12, y: (T + H - B) / 2, transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
 
       points.forEach(p => {
-        const dot = svg('circle', { cx: x(p.visits), cy: y(p.streak), r: 5 * Math.sqrt(p.users),
-          fill: 'var(--accent)', 'fill-opacity': 0.8, stroke: 'var(--card)', 'stroke-width': 2 });
+        const dot = svg('circle', {
+          cx: x(p.visits), cy: y(p.streak), r: 5 * Math.sqrt(p.users),
+          fill: 'var(--accent)', 'fill-opacity': 0.8, stroke: 'var(--card)', 'stroke-width': 2
+        });
         dot.append(svg('title', {}, `${p.visits} visits · streak ${p.streak} · ${p.users} user${p.users === 1 ? '' : 's'}`));
         chart.append(dot);
       });
@@ -964,9 +1038,11 @@
               el('div', { text: label }),
               el('div', { class: 'bar-track' }, fill),
               el('div', { text: g.users ? average : '–' }))),
-            el('div', { class: 'legend', text: `${g.users} user${g.users === 1 ? '' : 's'}`
-              + (g.users ? ` · median streak ${g.medianStreak.toFixed(1)}` : '')
-              + (g.lowSample ? ' · Small sample' : '') }));
+            el('div', {
+              class: 'legend', text: `${g.users} user${g.users === 1 ? '' : 's'}`
+                + (g.users ? ` · median streak ${g.medianStreak.toFixed(1)}` : '')
+                + (g.lowSample ? ' · Small sample' : '')
+            }));
         }));
 
         body.append(el('h3', { text: 'Streak vs. profile visits' }));
@@ -1001,10 +1077,12 @@
               el('div', { text: labels[s.source] }),
               el('div', { class: 'bar-track' }, fill),
               el('div', { text: s.loads ? ms(s.medianMs) : '–' }))),
-            el('div', { class: 'legend', text: `${s.loads} load${s.loads === 1 ? '' : 's'}`
-              + (s.loads ? ` · average ${ms(s.averageMs)}` : '')
-              + (faster ? ` · ${faster >= 10 ? Math.round(faster) : faster.toFixed(1)}× faster than network` : '')
-              + (s.lowSample ? ' · Small sample' : '') }));
+            el('div', {
+              class: 'legend', text: `${s.loads} load${s.loads === 1 ? '' : 's'}`
+                + (s.loads ? ` · average ${ms(s.averageMs)}` : '')
+                + (faster ? ` · ${faster >= 10 ? Math.round(faster) : faster.toFixed(1)}× faster than network` : '')
+                + (s.lowSample ? ' · Small sample' : '')
+            }));
         }));
 
         body.append(el('p', { class: 'note', text: `Each opening of a friend's profile logs the first source shown (memory or disk) and, when online, the time until Firestore answered, so every load has a network time to compare with. The median is used so one slow answer does not distort the result. Photos and pet images are loaded separately and are not included. "Small sample" marks a source with fewer than ${d.lowSampleThreshold} loads.` }));
@@ -1014,101 +1092,101 @@
 
 
 
-/* ---------- BQ22 (Laura) ---------- */
+    /* ---------- BQ22 (Laura) ---------- */
 
-addSection({
-  id: 'bq22',
-  bq: 'BQ22',
-  owner: 'Laura',
-  title: 'User Focus Habits and Consistency',
-  question: 'How consistently do users engage in focus sessions over time, and how does their engagement evolve?',
-  endpoint: '/api/analytics/bq22',
+    addSection({
+      id: 'bq22',
+      bq: 'BQ22',
+      owner: 'Laura',
+      title: 'User Focus Habits and Consistency',
+      question: 'How consistently do users engage in focus sessions over time, and how does their engagement evolve?',
+      endpoint: '/api/analytics/bq22',
 
-  render: (d, body) => {
+      render: (d, body) => {
 
-    const users = Object.values(d.userEngagement || {});
+        const users = Object.values(d.userEngagement || {});
 
-    const totalUsers = Number(d.totalUsers || 0);
-    const totalSessions = Number(d.totalSessions || 0);
+        const totalUsers = Number(d.totalUsers || 0);
+        const totalSessions = Number(d.totalSessions || 0);
 
-    const averageSessions = totalUsers > 0
-      ? totalSessions / totalUsers
-      : 0;
+        const averageSessions = totalUsers > 0
+          ? totalSessions / totalUsers
+          : 0;
 
-    const averageActiveDays = users.length > 0
-      ? users.reduce((sum, u) => sum + u.activeDays, 0) / users.length
-      : 0;
+        const averageActiveDays = users.length > 0
+          ? users.reduce((sum, u) => sum + u.activeDays, 0) / users.length
+          : 0;
 
-    const averageInterval = users.length > 0
-      ? users.reduce((sum, u) => sum + u.averageHoursBetweenSessions, 0) / users.length
-      : 0;
+        const averageInterval = users.length > 0
+          ? users.reduce((sum, u) => sum + u.averageHoursBetweenSessions, 0) / users.length
+          : 0;
 
-    const kpi = (value, label) =>
-      el('div', { class: 'kpi' },
-        el('b', { text: value }),
-        el('span', { text: label })
-      );
+        const kpi = (value, label) =>
+          el('div', { class: 'kpi' },
+            el('b', { text: value }),
+            el('span', { text: label })
+          );
 
-    // General statistics
-    body.append(
-      el('div', { class: 'kpis' },
-        kpi(totalUsers, 'Total users'),
-        kpi(totalSessions, 'Total focus sessions'),
-        kpi(averageSessions.toFixed(1), 'Average sessions per user'),
-        kpi(averageActiveDays.toFixed(1), 'Average active days per user'),
-        kpi(averageInterval.toFixed(1) + ' h', 'Average interval between sessions')
-      )
-    );
+        // General statistics
+        body.append(
+          el('div', { class: 'kpis' },
+            kpi(totalUsers, 'Total users'),
+            kpi(totalSessions, 'Total focus sessions'),
+            kpi(averageSessions.toFixed(1), 'Average sessions per user'),
+            kpi(averageActiveDays.toFixed(1), 'Average active days per user'),
+            kpi(averageInterval.toFixed(1) + ' h', 'Average interval between sessions')
+          )
+        );
 
-    // Sessions by day
-    const dailyRows = Object.entries(d.sessionsByDay || {})
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([day, count]) => ({
-        label: day,
-        parts: [{
-          value: count,
-          color: 'var(--bar-a)',
-          title: 'Sessions'
-        }]
-      }));
+        // Sessions by day
+        const dailyRows = Object.entries(d.sessionsByDay || {})
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([day, count]) => ({
+            label: day,
+            parts: [{
+              value: count,
+              color: 'var(--bar-a)',
+              title: 'Sessions'
+            }]
+          }));
 
-    body.append(
-      el('h3', { text: 'Focus Sessions by Day' }),
-      dailyRows.length
-        ? barChart(dailyRows)
-        : el('p', { class: 'pending', text: 'No daily data available.' })
-    );
+        body.append(
+          el('h3', { text: 'Focus Sessions by Day' }),
+          dailyRows.length
+            ? barChart(dailyRows)
+            : el('p', { class: 'pending', text: 'No daily data available.' })
+        );
 
-    // Sessions by week
-    const weeklyRows = Object.entries(d.sessionsByWeek || {})
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([week, count]) => ({
-        label: week,
-        parts: [{
-          value: count,
-          color: 'var(--bar-b)',
-          title: 'Sessions'
-        }]
-      }));
+        // Sessions by week
+        const weeklyRows = Object.entries(d.sessionsByWeek || {})
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([week, count]) => ({
+            label: week,
+            parts: [{
+              value: count,
+              color: 'var(--bar-b)',
+              title: 'Sessions'
+            }]
+          }));
 
-    body.append(
-      el('h3', { text: 'Focus Sessions by Week' }),
-      weeklyRows.length
-        ? barChart(weeklyRows)
-        : el('p', { class: 'pending', text: 'No weekly data available.' })
-    );
+        body.append(
+          el('h3', { text: 'Focus Sessions by Week' }),
+          weeklyRows.length
+            ? barChart(weeklyRows)
+            : el('p', { class: 'pending', text: 'No weekly data available.' })
+        );
 
-    body.append(
-      el('p', {
-        class: 'note',
-        text: 'Engagement is measured through focus session frequency, distinct active days and the average time between consecutive sessions. User identifiers are not displayed.'
-      })
-    );
-  }
-});
+        body.append(
+          el('p', {
+            class: 'note',
+            text: 'Engagement is measured through focus session frequency, distinct active days and the average time between consecutive sessions. User identifiers are not displayed.'
+          })
+        );
+      }
+    });
 
     /*----------- BQ21 (Hernán ) ------------ */
-        addSection({
+    addSection({
       id: 'bq21', bq: 'BQ21', owner: 'Hernán R',   // use the BQ number your course assigned
       title: 'Which achievements do users unlock the most?',
       question: 'Number and share of users who have unlocked each achievement.',

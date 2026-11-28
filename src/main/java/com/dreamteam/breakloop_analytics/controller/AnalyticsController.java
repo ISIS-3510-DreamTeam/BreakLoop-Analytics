@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/analytics")
 public class AnalyticsController {
@@ -40,11 +42,18 @@ public class AnalyticsController {
         return analyticsService.getFocusAnalytics();
     }
 
-    // BQ17 - Sprint 3
     @GetMapping("/focus/sprint3")
     public FocusSprint3Analytics getFocusSprint3Analytics()
             throws Exception {
 
         return analyticsService.getFocusSprint3Analytics();
+    }
+
+    // BQ17 - Focus Session Recovery
+    @GetMapping("/focus/recovery")
+    public Map<String, Object> getFocusRecoveryAnalytics()
+            throws Exception {
+
+        return analyticsService.getFocusRecoveryAnalytics();
     }
 }

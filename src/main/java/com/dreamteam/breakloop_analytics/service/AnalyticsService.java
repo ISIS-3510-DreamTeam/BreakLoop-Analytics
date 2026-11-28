@@ -189,6 +189,63 @@ public class AnalyticsService {
                 timeBlockStats);
     }
 
+    // BQ17 - Focus Session Recovery Analytics
+    public Map<String, Object> getFocusRecoveryAnalytics()
+            throws Exception {
+
+        ApiFuture<QuerySnapshot> future =
+                firestore.collectionGroup("focusSessions").get();
+
+        List<QueryDocumentSnapshot> sessions =
+                future.get().getDocuments();
+
+        int eligibleSessions = 0;
+        int recoveredSessions = 0;
+        int totalRecoveries = 0;
+
+        for (QueryDocumentSnapshot session : sessions) {
+
+            String type = session.getString("type");
+
+            if (!"FOCUS".equals(type)) {
+                continue;
+            }
+
+            Object recoveryValue = session.get("recoveryCount");
+
+            if (!(recoveryValue instanceof Number)) {
+                continue;
+            }
+
+            int recoveryCount = ((Number) recoveryValue).intValue();
+
+            eligibleSessions++;
+
+            if (recoveryCount > 0) {
+                recoveredSessions++;
+                totalRecoveries += recoveryCount;
+            }
+        }
+
+        double recoveryRate = eligibleSessions == 0
+                ? 0
+                : (recoveredSessions * 100.0) / eligibleSessions;
+
+        double averageRecoveryCount = recoveredSessions == 0
+                ? 0
+                : (double) totalRecoveries / recoveredSessions;
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("eligibleSessions", eligibleSessions);
+        result.put("recoveredSessions", recoveredSessions);
+        result.put("recoveryRate", recoveryRate);
+        result.put("totalRecoveries", totalRecoveries);
+        result.put("averageRecoveryCount", averageRecoveryCount);
+
+        return result;
+    }
+
     // Convert Firestore timestamp or numeric timestamp to milliseconds
     private Long getTimestampMillis(Object value) {
 
