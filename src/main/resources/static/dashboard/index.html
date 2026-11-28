@@ -984,6 +984,103 @@
       }
     });
 
+
+
+
+/* ---------- BQ22 (Laura) ---------- */
+
+addSection({
+  id: 'bq22',
+  bq: 'BQ22',
+  owner: 'Laura',
+  title: 'User Focus Habits and Consistency',
+  question: 'How consistently do users engage in focus sessions over time, and how does their engagement evolve?',
+  endpoint: '/api/analytics/bq22',
+
+  render: (d, body) => {
+
+    const users = Object.values(d.userEngagement || {});
+
+    const totalUsers = Number(d.totalUsers || 0);
+    const totalSessions = Number(d.totalSessions || 0);
+
+    const averageSessions = totalUsers > 0
+      ? totalSessions / totalUsers
+      : 0;
+
+    const averageActiveDays = users.length > 0
+      ? users.reduce((sum, u) => sum + u.activeDays, 0) / users.length
+      : 0;
+
+    const averageInterval = users.length > 0
+      ? users.reduce((sum, u) => sum + u.averageHoursBetweenSessions, 0) / users.length
+      : 0;
+
+    const kpi = (value, label) =>
+      el('div', { class: 'kpi' },
+        el('b', { text: value }),
+        el('span', { text: label })
+      );
+
+    // General statistics
+    body.append(
+      el('div', { class: 'kpis' },
+        kpi(totalUsers, 'Total users'),
+        kpi(totalSessions, 'Total focus sessions'),
+        kpi(averageSessions.toFixed(1), 'Average sessions per user'),
+        kpi(averageActiveDays.toFixed(1), 'Average active days per user'),
+        kpi(averageInterval.toFixed(1) + ' h', 'Average interval between sessions')
+      )
+    );
+
+    // Sessions by day
+    const dailyRows = Object.entries(d.sessionsByDay || {})
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([day, count]) => ({
+        label: day,
+        parts: [{
+          value: count,
+          color: 'var(--bar-a)',
+          title: 'Sessions'
+        }]
+      }));
+
+    body.append(
+      el('h3', { text: 'Focus Sessions by Day' }),
+      dailyRows.length
+        ? barChart(dailyRows)
+        : el('p', { class: 'pending', text: 'No daily data available.' })
+    );
+
+    // Sessions by week
+    const weeklyRows = Object.entries(d.sessionsByWeek || {})
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([week, count]) => ({
+        label: week,
+        parts: [{
+          value: count,
+          color: 'var(--bar-b)',
+          title: 'Sessions'
+        }]
+      }));
+
+    body.append(
+      el('h3', { text: 'Focus Sessions by Week' }),
+      weeklyRows.length
+        ? barChart(weeklyRows)
+        : el('p', { class: 'pending', text: 'No weekly data available.' })
+    );
+
+    body.append(
+      el('p', {
+        class: 'note',
+        text: 'Engagement is measured through focus session frequency, distinct active days and the average time between consecutive sessions. User identifiers are not displayed.'
+      })
+    );
+  }
+});
+
+
     /* ---------- Pending sections ---------- */
     [
       { id: 'bq6', bq: 'BQ6', owner: 'Pablo', question: 'How much screen time does the user avoid after accepting a personalized offline activity recommendation?' },
