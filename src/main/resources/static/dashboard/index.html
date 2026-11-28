@@ -904,6 +904,41 @@
       }
     });
 
+    /*----------- BQ21 (Hernán ) ------------ */
+    addSection({
+      id: 'bq21', bq: 'BQ21', owner: 'Your name',   // use the BQ number your course assigned
+      title: 'Which achievements do users unlock the most?',
+      question: 'Share of users who have unlocked each achievement.',
+      endpoint: '/api/analytics/bq21',
+      render: (d, body) => {
+        const names = {
+          first_day_in_control: 'First day in control',
+          streak_7: '7-day streak',
+          streak_30: '30-day streak',
+          focus_constant: 'Steady focus',
+          week_under_80: 'Week under 80%',
+        };
+        const pctText = x => x == null ? 'hidden' : Math.round(x * 100) + '%';
+        const visible = d.achievements.filter(a => a.users != null);
+        const max = Math.max(1, ...visible.map(a => a.users));
+
+        body.append(el('h3', { text: `Share of the ${d.totalUsers} user(s) with at least one unlock` }));
+        body.append(...d.achievements.map(a => {
+          const fill = el('span', { title: a.users == null ? '' : `${a.users} user(s)` });
+          fill.style.width = (a.users == null ? 0 : a.users / max * 100) + '%';
+          return el('div', { class: 'bars' }, el('div', { class: 'bar-row' },
+            el('div', { text: names[a.achievementId] ?? a.achievementId }),
+            el('div', { class: 'bar-track' }, fill),
+            el('div', { text: pctText(a.shareOfUsers) })));
+        }));
+
+        if (d.suppressed) {
+          body.append(el('p', { class: 'note', text: `${d.suppressed} achievement(s) hidden (fewer than ${d.minUsers} users).` }));
+        }
+        body.append(el('p', { class: 'note', text: 'Only unlocks synced to the cloud are counted. Achievements unlocked offline appear once the app reconnects, and dev-tools resets remove them from the cloud.' }));
+      }
+    });
+
     /* ---------- Pending sections ---------- */
     [
       { id: 'bq6', bq: 'BQ6', owner: 'Pablo', question: 'How much screen time does the user avoid after accepting a personalized offline activity recommendation?' },
