@@ -5,13 +5,11 @@ import java.util.List;
 /** Response of GET /api/analytics/bq21. Aggregates only, never uids. */
 public record Bq21Result(
         int totalUsers,           // users with at least one unlock
-        int minUsers,             // threshold below which counts are hidden
-        int suppressed,           // achievements hidden by the threshold
-        List<Row> achievements) { // most unlocked first, hidden ones last
+        List<Row> achievements) { // most unlocked first
 
     public record Row(
             String achievementId,
-            Integer users,          // null when hidden
-            Double shareOfUsers) {  // users / totalUsers; null when hidden
+            int users,              // distinct users who unlocked it
+            Double shareOfUsers) {  // users / totalUsers; null when there are no users
     }
 }

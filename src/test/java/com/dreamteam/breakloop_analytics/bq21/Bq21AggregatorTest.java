@@ -20,7 +20,7 @@ class Bq21AggregatorTest {
                 unlock("d", "streak_7"), unlock("e", "streak_7"),
                 unlock("a", "focus_constant"), unlock("b", "focus_constant"));
 
-        Bq21Result result = Bq21Aggregator.aggregate(unlocks, List.of("streak_7", "focus_constant"), 2);
+        Bq21Result result = Bq21Aggregator.aggregate(unlocks, List.of("streak_7", "focus_constant"));
 
         assertEquals(5, result.totalUsers());
         assertEquals("streak_7", result.achievements().get(0).achievementId());
@@ -28,40 +28,39 @@ class Bq21AggregatorTest {
         assertEquals(1.0, result.achievements().get(0).shareOfUsers());
         assertEquals(2, result.achievements().get(1).users());
         assertEquals(0.4, result.achievements().get(1).shareOfUsers(), 1e-9);
-        assertEquals(0, result.suppressed());
     }
 
     @Test
-    void hidesCountsBelowThreshold() {
+    void smallCountsAreShown() {
         List<AchievementUnlock> unlocks = List.of(
                 unlock("a", "streak_7"), unlock("b", "streak_7"), unlock("c", "streak_7"),
                 unlock("a", "focus_constant"));
 
-        Bq21Result result = Bq21Aggregator.aggregate(unlocks, List.of("streak_7", "focus_constant"), 3);
+        Bq21Result result = Bq21Aggregator.aggregate(unlocks, List.of("streak_7", "focus_constant"));
 
         Bq21Result.Row focus = result.achievements().get(1);
         assertEquals("focus_constant", focus.achievementId());
-        assertNull(focus.users());
-        assertNull(focus.shareOfUsers());
-        assertEquals(1, result.suppressed());
+        assertEquals(1, focus.users());
+        assertEquals(1.0 / 3, focus.shareOfUsers(), 1e-9);
     }
 
     @Test
-    void knownAchievementWithoutUnlocksIsListedAndHidden() {
+    void knownAchievementWithoutUnlocksIsListedWithZero() {
         Bq21Result result = Bq21Aggregator.aggregate(
-                List.of(unlock("a", "streak_7")), List.of("streak_7", "streak_30"), 1);
+                List.of(unlock("a", "streak_7")), List.of("streak_7", "streak_30"));
 
         assertEquals(2, result.achievements().size());
-        assertEquals("streak_7", result.achievements().get(0).achievementId());
         assertEquals("streak_30", result.achievements().get(1).achievementId());
-        assertNull(result.achievements().get(1).users());
+        assertEquals(0, result.achievements().get(1).users());
+        assertEquals(0.0, result.achievements().get(1).shareOfUsers());
     }
 
     @Test
     void emptyDataHasNoShares() {
-        Bq21Result result = Bq21Aggregator.aggregate(List.of(), List.of("streak_7"), 1);
+        Bq21Result result = Bq21Aggregator.aggregate(List.of(), List.of("streak_7"));
 
         assertEquals(0, result.totalUsers());
+        assertEquals(0, result.achievements().get(0).users());
         assertNull(result.achievements().get(0).shareOfUsers());
     }
 }

@@ -17,7 +17,7 @@ public class Bq21Service {
         this.reader = reader;
     }
 
-    public Bq21Result compute(int minUsers) throws Exception {
-        return Bq21Aggregator.aggregate(reader.readUnlocks(), KNOWN_ACHIEVEMENTS, minUsers);
+    public Bq21Result compute() throws Exception {
+        return Bq21Aggregator.aggregate(reader.readUnlocks(), KNOWN_ACHIEVEMENTS);
     }
 }

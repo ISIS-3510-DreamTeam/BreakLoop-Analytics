@@ -300,6 +300,33 @@
         height: 240px;
       }
     }
+        .bq21-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 220px) 1fr auto;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0;
+    }
+
+    .bq21-track {
+      height: 14px;
+      background: var(--hidden);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bq21-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .bq21-value {
+      white-space: nowrap;
+      text-align: right;
+      min-width: 130px;
+      font-variant-numeric: tabular-nums;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -905,12 +932,11 @@
     });
 
     /*----------- BQ21 (Hernán ) ------------ */
-    addSection({
+        addSection({
       id: 'bq21', bq: 'BQ21', owner: 'Your name',   // use the BQ number your course assigned
       title: 'Which achievements do users unlock the most?',
-      question: 'Share of users who have unlocked each achievement.',
-      endpoint: '/api/analytics/bq21',
-      render: (d, body) => {
+      question: 'Number and share of users who have unlocked each achievement.',
+      setup: body => {
         const names = {
           first_day_in_control: 'First day in control',
           streak_7: '7-day streak',
@@ -918,24 +944,40 @@
           focus_constant: 'Steady focus',
           week_under_80: 'Week under 80%',
         };
-        const pctText = x => x == null ? 'hidden' : Math.round(x * 100) + '%';
-        const visible = d.achievements.filter(a => a.users != null);
-        const max = Math.max(1, ...visible.map(a => a.users));
+        const pctText = x => x == null ? '–' : Math.round(x * 100) + '%';
 
-        body.append(el('h3', { text: `Share of the ${d.totalUsers} user(s) with at least one unlock` }));
-        body.append(...d.achievements.map(a => {
-          const fill = el('span', { title: a.users == null ? '' : `${a.users} user(s)` });
-          fill.style.width = (a.users == null ? 0 : a.users / max * 100) + '%';
-          return el('div', { class: 'bars' }, el('div', { class: 'bar-row' },
-            el('div', { text: names[a.achievementId] ?? a.achievementId }),
-            el('div', { class: 'bar-track' }, fill),
-            el('div', { text: pctText(a.shareOfUsers) })));
-        }));
+        const out = el('div');
+        const refresh = el('button', { text: 'Refresh' });
+        refresh.addEventListener('click', load);
 
-        if (d.suppressed) {
-          body.append(el('p', { class: 'note', text: `${d.suppressed} achievement(s) hidden (fewer than ${d.minUsers} users).` }));
+        function render(d) {
+          // Ids come from our own backend, so they are safe to place in the markup
+          const max = Math.max(1, ...d.achievements.map(a => a.users));
+          const rows = d.achievements.map(a => `
+            <div class="bq21-row">
+              <div>${names[a.achievementId] ?? a.achievementId}</div>
+              <div class="bq21-track">
+                <div class="bq21-fill" style="width: ${a.users / max * 100}%"></div>
+              </div>
+              <div class="bq21-value">${a.users} ${a.users === 1 ? 'user' : 'users'} · ${pctText(a.shareOfUsers)}</div>
+            </div>`).join('');
+
+          out.innerHTML = `
+            <p class="question" style="margin: 0 0 12px;">${d.totalUsers} user(s) with at least one unlock</p>
+            ${rows}
+            <p class="note">Only unlocks synced to the cloud are counted. Achievements unlocked offline appear once the app reconnects, and dev-tools resets remove them from the cloud.</p>`;
         }
-        body.append(el('p', { class: 'note', text: 'Only unlocks synced to the cloud are counted. Achievements unlocked offline appear once the app reconnects, and dev-tools resets remove them from the cloud.' }));
+
+        function load() {
+          out.replaceChildren(el('p', { class: 'pending', text: 'Loading…' }));
+          // The timestamp avoids reusing an old response from the browser cache
+          fetchJson('/api/analytics/bq21?t=' + Date.now())
+            .then(render)
+            .catch(e => out.replaceChildren(el('p', { class: 'error', text: 'Could not load data (' + e.message + ').' })));
+        }
+
+        body.append(refresh, out);
+        load();
       }
     });
 
